@@ -1,0 +1,8 @@
+.env
+state.json
+hotel.log
+control.json
+__pycache__/
+*.pyc
+.venv/
+venv/

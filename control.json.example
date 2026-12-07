@@ -1,0 +1,12 @@
+{
+  "block_rooms": [],
+  "block_floors": [],
+  "vacate_rooms": [],
+  "vacate_floors": [],
+  "only_floors": [],
+  "unsafe_rooms": [],
+  "priority_rooms": [],
+  "priority_floors": [],
+  "max_cleaners": 2,
+  "repair_until": ""
+}
