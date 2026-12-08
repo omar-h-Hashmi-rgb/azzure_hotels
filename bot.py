@@ -252,7 +252,7 @@ def classify_message(text: str) -> dict:
             r"\b(hurt|injured|injury|bleeding|blood|unconscious|can't breathe|cannot breathe|can not breathe|"
             r"choking|ambulance|poison|electroc|electric shock|sparking|fire|flames|gas leak|smell of gas|"
             r"carbon monoxide|assault|attacked|intruder|weapon|chest pain|heart attack|fell down|fallen|"
-            r"i fell|burnt|burned|unsafe|in danger|emergency)\b",
+            r"i fell|burnt|burned|burning( smell)?|sparks|unsafe|in danger|emergency)\b",
             low,
         )
     )
@@ -265,7 +265,7 @@ def classify_message(text: str) -> dict:
             low,
         )
     )
-    noise = bool(re.search(r"\b(noise|noisy|loud|can't sleep|cannot sleep|party|banging|music)\b", low))
+    noise = bool(re.search(r"\b(noise|noisy|loud|can't sleep|cannot sleep|party|banging|music|shouting|screaming|yelling)\b", low))
     late = bool(re.search(r"\b(late|delayed|won't arrive|will not arrive|arriving later|land at|lands at)\b", low))
     early = bool(
         re.search(
