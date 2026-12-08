@@ -123,6 +123,7 @@ class Prefs:
     def __init__(self, min_type: str, step_free: bool):
         self.min_type = min_type if min_type in TYPE_RANK else "single"
         self.hard_floor = 1 if step_free else None
+        self.min_floor = None
         self.max_floor = None
         self.avoid_floors: set[int] = set()
         self.prefer_floor = None
@@ -139,6 +140,8 @@ class Prefs:
         number = int(room["room"])
         floor = int(room["floor"])
         if self.hard_floor is not None and floor != self.hard_floor:
+            return False
+        if self.min_floor is not None and floor < self.min_floor:
             return False
         if self.max_floor is not None and floor > self.max_floor:
             return False
@@ -172,6 +175,9 @@ def parse_comment(comment: str | None, room_type: str, step_free: bool) -> Prefs
     match = re.search(r"no higher than floor\s*([1-4])", low)
     if match:
         prefs.max_floor = int(match.group(1))
+    min_floor_match = re.search(r"(?:floor\s*([1-4])\s*(?:or higher|or above|\+)|(?:at least|minimum)\s*floor\s*([1-4]))", low)
+    if min_floor_match:
+        prefs.min_floor = int(min_floor_match.group(1) or min_floor_match.group(2))
 
     for match in re.finditer(r"(?:not|avoid|don't put me on|do not put me on)\s+floor\s*([1-4])", low):
         prefs.avoid_floors.add(int(match.group(1)))
@@ -199,6 +205,11 @@ def parse_comment(comment: str | None, room_type: str, step_free: bool) -> Prefs
     elif re.search(r"\b(need|needs|must have|only)\b.{0,30}\bdouble\b", low):
         if TYPE_RANK[prefs.min_type] < TYPE_RANK["double"]:
             prefs.min_type = "double"
+    elif re.search(r"\b(bigger|larger)\s+(bed|room)\b", low):
+        if prefs.min_type == "single":
+            prefs.min_type = "double"
+        elif prefs.min_type == "double":
+            prefs.min_type = "family"
 
     room_match = re.search(r"\broom\s*([1-4]0[1-5])\b", low)
     if room_match:
@@ -350,7 +361,10 @@ def _sentence_floors(sentence: str) -> set[int]:
 
 
 def _sentence_rooms(sentence: str) -> set[int]:
-    return {int(n) for n in re.findall(r"\broom\s*([1-4]0[1-5])\b", sentence) if int(n) in VALID_ROOMS}
+    rooms = set()
+    for match in re.finditer(r"\brooms?\s+([1-4]0[1-5](?:\s*(?:,|and|&)\s*[1-4]0[1-5])*)\b", sentence):
+        rooms.update(int(n) for n in re.findall(r"[1-4]0[1-5]", match.group(1)) if int(n) in VALID_ROOMS)
+    return rooms
 
 
 def parse_notice(text: str) -> dict:
@@ -371,7 +385,7 @@ def parse_notice(text: str) -> dict:
     }
     if not raw:
         return policy
-    deadline = re.search(r"\b(?:by|before|until|no later than)\s+(\d{1,2}[:.]\d{2})\b", raw, re.I)
+    deadline = re.search(r"\b(?:by|before|until|no later than|at)\s+(\d{1,2}[:.]\d{2})\b", raw, re.I)
     if deadline:
         policy["deadline"] = format_clock(clock_minutes(deadline.group(1)))
     else:
@@ -397,8 +411,8 @@ def parse_notice(text: str) -> dict:
         if policy["repair_until"] is None:
             policy["repair_until"] = policy["deadline"] or "22:00"
 
-    close_words = r"closed|out of order|do not use|don't use|unusable|burst|flood|leak|bed\s?bug|power cut|no power|sewage|contaminated"
-    move_words = r"\b(move|vacate|relocate|leave|off the floor|out of)\b"
+    close_words = r"closed|out of order|do not use|don't use|unusable|burst|flood|leak|bed\s?bug|power cut|no power|sewage|contaminated|must be empty|empty and clean"
+    move_words = r"\b(move|moved|vacate|relocate|relocated|leave|off the floor|out of)\b"
     reopen_words = r"back in service|reopened|has reopened|is open again|working again|is fixed"
     unsafe_words = r"burst|flood|gas|fire|sewage|spark|electric"
     clean_words = r"\bclean\b"
@@ -438,7 +452,7 @@ def parse_notice(text: str) -> dict:
     for floor in list(policy["block_floors"]):
         policy["vacate_floors"].add(floor)
     # A room that cannot be used has to be emptied, even if the notice says so in the next sentence.
-    if re.search(r"\b(move|vacate|relocate|do not use|don't use)\b", low_all):
+    if re.search(r"\b(move|moved|vacate|relocate|relocated|do not use|don't use)\b", low_all):
         policy["vacate_rooms"].update(policy["block_rooms"])
     return policy
 
